@@ -1,0 +1,71 @@
+{
+  "user": "pshekr",
+  "updated": "2026-11-30T22:40:19.957Z",
+  "period": "1month",
+  "recent": {
+    "track": "was i suppose to let you go?",
+    "artist": "LoKo",
+    "url": "https://www.last.fm/music/LoKo/_/was+i+suppose+to+let+you+go%3F",
+    "nowPlaying": false,
+    "playedAt": "2026-11-30T04:18:19.000Z"
+  },
+  "top": [
+    {
+      "track": "Act Of God",
+      "artist": "Layton Giordani",
+      "url": "https://www.last.fm/music/Layton+Giordani/_/Act+Of+God",
+      "plays": 10
+    },
+    {
+      "track": "In Every Life",
+      "artist": "Audien",
+      "url": "https://www.last.fm/music/Audien/_/In+Every+Life",
+      "plays": 9
+    },
+    {
+      "track": "Heatwave (feat. More Giraffes)",
+      "artist": "Melvv",
+      "url": "https://www.last.fm/music/Melvv/_/Heatwave+(feat.+More+Giraffes)",
+      "plays": 9
+    },
+    {
+      "track": "AFTER:HRS",
+      "artist": "Joyce Tan",
+      "url": "https://www.last.fm/music/Joyce+Tan/_/AFTER:HRS",
+      "plays": 8
+    },
+    {
+      "track": "All The Things She Said (Culture Shock Version)",
+      "artist": "Culture Shock",
+      "url": "https://www.last.fm/music/Culture+Shock/_/All+The+Things+She+Said+(Culture+Shock+Version)",
+      "plays": 7
+    }
+  ],
+  "topArtists": [
+    {
+      "artist": "Sarah de Warren",
+      "url": "https://www.last.fm/music/Sarah+de+Warren",
+      "plays": 28
+    },
+    {
+      "artist": "Jigitz",
+      "url": "https://www.last.fm/music/Jigitz",
+      "plays": 26
+    },
+    {
+      "artist": "Rosie Darling",
+      "url": "https://www.last.fm/music/Rosie+Darling",
+      "plays": 14
+    },
+    {
+      "artist": "Audien",
+      "url": "https://www.last.fm/music/Audien",
+      "plays": 10
+    },
+    {
+      "artist": "Layton Giordani",
+      "url": "https://www.last.fm/music/Layton+Giordani",
+      "plays": 10
+    }
+  ]
+}
