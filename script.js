@@ -303,13 +303,9 @@
     });
   }
 
-  /* Music: last played live from Last.fm on tab open; top five from the daily music.json (PT7). */
-  const LASTFM_USER = 'pshekr';
-  // A second, read-only Last.fm key made just for this page: anyone can read it, and it can only
-  // read public scrobbles. The daily Action uses its own key from a GitHub secret. Empty = skip the
-  // live call and show last played from music.json, with its age.
-  const LASTFM_KEY = 'd49cc251cc3e2b567f8e576c7b1aee03';
-  const MUSIC_JSON = 'https://raw.githubusercontent.com/PhuruShekar/PhuruShekar.github.io/data/music.json';
+  /* Music: last played, top artist and top five from Spotify on tab open (PT7), through a
+     Cloudflare Worker that holds the Spotify secrets (worker/music.js, docs/music.md). */
+  const MUSIC_API = 'https://music.phurushotham.workers.dev/';
   const timeout = () => (AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined);
   const ago = iso => {
     const s = (new Date(iso) - Date.now()) / 1000;
@@ -317,20 +313,6 @@
     for (const [unit, n] of [['day', 86400], ['hour', 3600], ['minute', 60]]) if (Math.abs(s) >= n) return rtf.format(Math.round(s / n), unit);
     return 'just now';
   };
-
-  async function liveRecent() {
-    if (!LASTFM_KEY) throw new Error('no key');
-    const u = `https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=${LASTFM_USER}&limit=1&format=json&api_key=${LASTFM_KEY}`;
-    const j = await (await fetch(u, { signal: timeout() })).json();
-    if (j.error) throw new Error(j.message);
-    const t = [].concat(j.recenttracks?.track || [])[0];
-    if (!t) return null;
-    return {
-      track: t.name, artist: t.artist?.['#text'], url: t.url,
-      nowPlaying: t['@attr']?.nowplaying === 'true',
-      playedAt: t.date?.uts ? new Date(t.date.uts * 1000).toISOString() : null,
-    };
-  }
 
   // The "Playing now" dot beats at an uneven, made-up tempo for under 5 s, then rests (WCAG 2.2.2).
   function pulse(dot) {
@@ -350,74 +332,79 @@
 
   async function showMusic() {
     const box = explore.querySelector('.music');
-    const [lastSlot, artistSlot, topSlot] = box.querySelectorAll('.slot');
+    const [lastSlot, artistSlot, topSlot, artistsSlot] = box.querySelectorAll('.slot');
     const artistBox = box.querySelector('.mc-artist');
-    const each = box.querySelector('.each');
-    const age = box.querySelector('.age');
     const link = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener" aria-describedby="new-tab">${esc(text)}</a>`;
-    const plays = n => `${n} ${n === 1 ? 'play' : 'plays'}`;
     box.setAttribute('aria-busy', 'true');
     lastSlot.innerHTML = artistSlot.innerHTML = `<div class="skel" aria-hidden="true"><span class="bone"></span><span class="bone" style="width:40%"></span></div>`;
-    topSlot.innerHTML = `<ol class="songs">${bones(5, 'row')}</ol>`;
+    topSlot.innerHTML = artistsSlot.innerHTML = `<ol class="songs">${bones(5, 'row')}</ol>`;
     artistBox.hidden = false;
-    each.textContent = age.textContent = '';
-    const [live, daily] = await Promise.allSettled([
-      liveRecent(),
-      fetch(MUSIC_JSON, { cache: 'no-cache', signal: timeout() }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
-    ]);
-    const data = daily.status === 'fulfilled' ? daily.value : null;
+    // The worker leaves out a part Spotify didn't answer; recent: null means nothing played yet.
+    const data = await fetch(MUSIC_API, { signal: timeout() })
+      .then(r => r.json()).catch(() => ({}));
     const retry = () => showMusic();
 
-    // Last played: live if we could, else the copy from the last daily run (ST5).
-    const recent = live.status === 'fulfilled' ? live.value : data?.recent;
-    const stale = live.status !== 'fulfilled' && recent;
+    const recent = data.recent;
     if (recent) {
-      const playing = recent.nowPlaying && !stale;
-      const when = [
-        playing ? 'Playing now' : recent.playedAt && `Played ${ago(recent.playedAt)}`,
-        stale && 'from the daily update', // Last.fm didn't answer; the credit line gives the update's age
-      ].filter(Boolean).join(' · ');
+      const playing = recent.nowPlaying;
       lastSlot.innerHTML = `
-        <p class="when${playing ? ' playing' : ''}">${playing ? '<span class="pulse" aria-hidden="true"></span>' : ''}${esc(when)}</p>
+        <p class="when${playing ? ' playing' : ''}">${playing ? '<span class="pulse" aria-hidden="true"></span>' : ''}${esc(playing ? 'Playing now' : `Played ${ago(recent.playedAt)}`)}</p>
         <p class="song">${link(recent.url, recent.track)}</p>
         <p class="by">${esc(recent.artist)}</p>`;
       if (playing) pulse(lastSlot.querySelector('.pulse'));
-    } else if (live.status === 'fulfilled' || (data && !data.recent)) {
+    } else if (recent === null) {
       setState(lastSlot, 'Nothing played yet.');
     } else {
-      // One Try again per tab: the top-songs error below carries it.
-      setState(lastSlot, 'Couldn’t reach Last.fm just now.', { retry: data && retry, link: `https://www.last.fm/user/${LASTFM_USER}`, linkText: 'See it on Last.fm' });
+      // One Try again per tab: the top-songs error below carries it, unless only this part failed.
+      setState(lastSlot, 'Couldn’t reach Spotify just now.', { retry: data.top && retry });
     }
 
-    // Top artist, counted by Last.fm across every track. A tie for first is named as a tie (T9);
-    // a music.json from before topArtists existed just leaves the block out.
-    const artists = data?.topArtists || [];
-    if (!artists.length) artistBox.hidden = true;
-    else {
-      const tied = artists.filter(a => a.plays === artists[0].plays);
-      artistSlot.innerHTML = tied.length > 1
-        ? `<p class="big">A tie</p><p class="by">${tied.map(a => link(a.url, a.artist)).join(', ')} · ${plays(tied[0].plays)} each</p>`
-        : `<p class="big">${link(artists[0].url, artists[0].artist)}</p><p class="by">${plays(artists[0].plays)}</p>`;
-    }
+    // Top artist and songs: Spotify's own ranking for about the last 4 weeks, without play counts.
+    const artist = data.topArtists?.[0];
+    if (!artist) artistBox.hidden = true;
+    else artistSlot.innerHTML = `<p class="big">${link(artist.url, artist.artist)}</p>`;
 
-    // Top songs: ties share a rank (1, 1, 3); when every count is the same it's said once.
-    if (!data) {
-      setState(topSlot, 'Couldn’t load my top songs.', { retry, link: `https://www.last.fm/user/${LASTFM_USER}/library/tracks?date_preset=LAST_30_DAYS`, linkText: 'See them on Last.fm' });
-    } else if (!data.top?.length) {
-      setState(topSlot, 'No plays in the last 30 days.');
+    if (!data.top) {
+      setState(topSlot, 'Couldn’t load my top songs.', { retry });
+    } else if (!data.top.length) {
+      setState(topSlot, 'Nothing played in the last 4 weeks.');
     } else {
-      const top = data.top, even = top.every(t => t.plays === top[0].plays);
-      if (even) each.textContent = `(${plays(top[0].plays)} each)`;
-      topSlot.innerHTML = `<ol class="songs">${top.map(t => `
+      topSlot.innerHTML = `<ol class="songs">${data.top.map((t, i) => `
         <li>
-          <span class="rank">${1 + top.filter(u => u.plays > t.plays).length}</span>
-          <div><p class="song">${link(t.url, t.track)}</p><p class="by">${esc(t.artist)}${even ? '' : ` · ${plays(t.plays)}`}</p></div>
+          <span class="rank">${i + 1}</span>
+          <div><p class="song">${link(t.url, t.track)}</p><p class="by">${esc(t.artist)}</p></div>
         </li>`).join('')}</ol>`;
     }
-    if (data) age.textContent = `; updated ${ago(data.updated)}`;
+
+    if (!data.topArtists) {
+      setState(artistsSlot, 'Couldn’t load my top artists.', { retry });
+    } else if (!data.topArtists.length) {
+      setState(artistsSlot, 'Nothing played in the last 4 weeks.');
+    } else {
+      artistsSlot.innerHTML = `<ol class="songs">${data.topArtists.map((a, i) => `
+        <li>
+          <span class="rank">${i + 1}</span>
+          <p class="song">${link(a.url, a.artist)}</p>
+        </li>`).join('')}</ol>`;
+    }
     box.setAttribute('aria-busy', 'false');
-    announce(data || recent ? 'Music loaded' : 'Couldn’t load music');
+    announce(data.top || recent ? 'Music loaded' : 'Couldn’t load music');
   }
+
+  // Top songs / Top artists inside the Music card: two tabs, arrow keys move between them.
+  const mtabs = [...explore.querySelectorAll('.mtabs [role="tab"]')];
+  const pickTop = (k, focus) => mtabs.forEach((t, j) => {
+    t.setAttribute('aria-selected', j === k);
+    t.tabIndex = j === k ? 0 : -1;
+    document.getElementById(t.getAttribute('aria-controls')).hidden = j !== k;
+    if (focus && j === k) t.focus();
+  });
+  mtabs.forEach((t, k) => t.addEventListener('click', () => pickTop(k)));
+  explore.querySelector('.mtabs').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    pickTop(mtabs.findIndex(t => t.tabIndex === 0) ^ 1, true); // two tabs: either arrow flips
+  });
 
   // Photography: a photo that fails shows its description in place (ST3).
   explore.querySelector('.photos').addEventListener('error', e => {

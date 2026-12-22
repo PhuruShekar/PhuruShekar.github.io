@@ -222,9 +222,8 @@
         <p class="state empty-photos">No photos up yet.</p>
       </div>
 
-      <!-- Music: one card. Last played live from Last.fm when this tab opens; top artist and
-           top five from music.json, which .github/workflows/music.yml writes to the data branch
-           once a day. -->
+      <!-- Music: one card, filled from Spotify when this tab opens, through the Cloudflare Worker
+           in worker/music.js (docs/music.md). -->
       <div class="panel" id="explore-music">
         <h3 class="panel-h">Music</h3>
         <div class="music">
@@ -240,13 +239,17 @@
               </div>
             </div>
             <div class="mc-songs">
-              <h4>Top songs <span class="each"></span></h4>
-              <div class="slot"></div>
+              <div class="mtabs" role="tablist" aria-label="My top 5 on Spotify">
+                <button type="button" role="tab" id="mt-songs" aria-controls="mp-songs" aria-selected="true" data-label="Top songs"><span>Top songs</span></button>
+                <button type="button" role="tab" id="mt-artists" aria-controls="mp-artists" aria-selected="false" tabindex="-1" data-label="Top artists"><span>Top artists</span></button>
+              </div>
+              <div class="slot" id="mp-songs" role="tabpanel" aria-labelledby="mt-songs"></div>
+              <div class="slot" id="mp-artists" role="tabpanel" aria-labelledby="mt-artists" hidden></div>
             </div>
           </div>
-          <p class="small credit">Listening data from <a href="https://www.last.fm/user/pshekr" target="_blank" rel="noopener" aria-describedby="new-tab">Last.fm (pshekr)</a>; top artist and songs cover the last 30 days. A GitHub Action rebuilds them once a day<span class="age"></span>.</p>
+          <p class="small credit">Listening data from Spotify. Top artists and songs are Spotify’s ranking of what I’ve played most in about the last 4 weeks.</p>
         </div>
-        <noscript><p class="state">Last played and top tracks need JavaScript; they’re also on <a href="https://www.last.fm/user/pshekr">Last.fm</a>.</p></noscript>
+        <noscript><p class="state">Last played and top songs need JavaScript.</p></noscript>
       </div>
     </section>
 

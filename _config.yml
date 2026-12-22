@@ -1,1 +1,1 @@
-exclude: [CLAUDE.md, README.md, docs]
+exclude: [CLAUDE.md, README.md, docs, worker]

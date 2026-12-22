@@ -1,6 +1,6 @@
 # Adding to the Explore tabs
 
-How to fill Food, Hikes and Photography. Music fills itself: see `music-pipeline.html`.
+How to fill Food, Hikes and Photography. Music fills itself: see `music.md`.
 Until a tab has entries it shows its empty state, so the site is fine to release as is.
 
 ## Food: `food.json`

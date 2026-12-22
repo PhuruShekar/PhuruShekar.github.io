@@ -188,11 +188,11 @@ Page map (P5):
   the map, then a scrolling table of name + place linked to AllTrails (`hikes.json`: name,
   area, coords, link). Photography: masonry columns, each photo in its own shape, columns
   ending unevenly; a click opens the full photo in a modal on a darkened page, with ‹ › (and
-  arrow keys) to step through, wrapping at the ends. Music: last played from Last.fm on tab
+  arrow keys) to step through, wrapping at the ends. Music: last played from Spotify on tab
   open (a gold dot beats unevenly for under 5 s while playing), then the top artist and top 5
-  songs for the last 30 days from `music.json` (built by a daily GitHub Action, credited), all
-  on one Field card ("Wrapped" style, owner 2026-10-20): ranks share on ties, a tie for top
-  artist says "A tie", and gold marks only "now".
+  songs, Spotify's ranking for about the last 4 weeks with no play counts (owner 2026-12-16),
+  all through a Cloudflare Worker and credited, on one Field card ("Wrapped" style, owner
+  2026-10-20); gold marks only "now".
 - **Motion** (T8): the ASCII mountain is the signature; the hero enters in stages; the trail
   draws with scroll (a scroll listener in `script.js` sets the line's dash offset; reduced
   motion or print: drawn in full; no JS: no trail, the gold "now" bar stays);
@@ -201,7 +201,7 @@ Page map (P5):
 - Analytics: GoatCounter events `link-resume`, `link-github`, `link-linkedin`,
   `link-email`, `project-open-<slug>`, `explore-<tab>`, `theme-toggle`. Count features,
   never people: no cookies, no IP storage, so no consent banner; no third-party trackers;
-  maps, embeds and the Last.fm call load only when opened; the script loads async and the
+  maps, embeds and the Spotify call load only when opened; the script loads async and the
   site works the same when it's blocked.
 
 When editing: change one component at a time by its role name, keep orange scarce, run the
