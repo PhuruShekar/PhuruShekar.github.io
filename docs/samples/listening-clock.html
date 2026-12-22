@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listening clock mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Geist:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Mockup only (docs/ isn't published). Tokens copied from style.css. */
+:root {
+  --bg: #fffdf8; --text: #1d2621; --text-muted: #5c6a62;
+  --on-field: #fffdf8; --on-field-muted: #a9bfb2; --peach: #ffc89a; --highlight: #fbbf24;
+  --display: 'Bricolage Grotesque', system-ui, sans-serif; --body: 'Geist', system-ui, sans-serif;
+}
+body { margin: 0; padding: 32px 16px 64px; background: var(--bg); color: var(--text); font: 400 1.125rem/1.55 var(--body); font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1100px; margin: 0 auto; }
+h1 { font: 700 clamp(2rem, 5vw, 3rem)/1 var(--display); letter-spacing: -0.02em; color: #2f6b4f; margin: 0 0 8px; }
+.intro { max-width: 64ch; color: var(--text-muted); margin: 0 0 40px; }
+.pair { display: grid; gap: 32px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.pair > div > p { margin: 0 0 8px; font-size: .9375rem; color: var(--text-muted); }
+
+.mcard { position: relative; color: var(--on-field); padding: clamp(24px, 4vw, 48px); }
+.mcard.light { background: #173b2a; }
+.mcard.dark { background: #1f4a36; --on-field: #e8f2ec; }
+.mcard h4 { font: 500 1.125rem/1.3 var(--body); margin: 0; }
+.headline { font: 700 clamp(1.75rem, 4vw, 2.25rem)/1.05 var(--display); letter-spacing: -0.02em; color: var(--peach); margin: 8px 0 4px; }
+.sub { margin: 0; font-size: .9375rem; color: var(--on-field-muted); }
+
+.clock { display: block; width: 100%; max-width: 340px; margin: 24px auto 8px; overflow: visible; }
+.clock .bar { fill: var(--on-field-muted); opacity: .45; pointer-events: none; } /* the wider .hit under it takes the hover */
+.clock .bar.peak { fill: var(--peach); opacity: 1; }
+.clock .hit { fill: transparent; cursor: default; }
+.clock .hit:hover + .bar, .clock .bar.hot { opacity: 1; }
+.clock .ring { fill: none; stroke: var(--on-field-muted); stroke-opacity: .25; stroke-width: 1; }
+.clock .tick { font: 500 13px/1 var(--body); fill: var(--on-field-muted); text-anchor: middle; dominant-baseline: middle; }
+.clock .hand { stroke: var(--highlight); stroke-width: 2; stroke-linecap: round; }
+.clock .now { fill: var(--highlight); }
+.clock .big { font: 700 34px/1 var(--display); fill: var(--on-field); text-anchor: middle; }
+.clock .cap { font: 400 13px/1 var(--body); fill: var(--on-field-muted); text-anchor: middle; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: center; font-size: .875rem; color: var(--on-field-muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+.legend .k-now { width: 14px; height: 2px; vertical-align: 3px; background: var(--highlight); }
+
+.tip { position: absolute; pointer-events: none; background: #0d2419; color: #e8f2ec; padding: 6px 10px; font-size: .875rem; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
+.tip[hidden] { display: none; }
+
+details { margin-top: 16px; font-size: .9375rem; }
+summary { cursor: pointer; color: var(--peach); min-height: 44px; display: flex; align-items: center; }
+table { border-collapse: collapse; margin-top: 8px; width: 100%; max-width: 320px; }
+th, td { text-align: left; padding: 4px 12px 4px 0; border-bottom: 1px solid rgb(255 255 255 / .12); font-weight: 400; }
+td { text-align: right; }
+.sample { margin: 16px 0 0; font-size: .8125rem; color: var(--on-field-muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Listening clock</h1>
+  <p class="intro">A mockup for the Music card: when in the day I play music, from my last 50 plays on Spotify. Midnight is at the top, noon at the bottom. The three busiest hours are peach; the gold hand is the current time. Shown on the card's green in both themes. Hover a bar for its count.</p>
+  <div class="pair">
+    <div><p>Light theme</p><div class="mcard light" data-clock></div></div>
+    <div><p>Dark theme</p><div class="mcard dark" data-clock></div></div>
+  </div>
+</div>
+
+<script>
+// Sample data: 50 made-up plays by hour (0 = midnight). The real version counts played_at
+// from /me/player/recently-played?limit=50 in the visitor's local time.
+const plays = [5,3,1,0,0,0,0,1,3,2,1,1,3,2,1,1,1,2,2,3,3,4,5,6];
+const total = plays.reduce((a, b) => a + b, 0);
+const max = Math.max(...plays);
+const peaks = [...plays.keys()].sort((a, b) => plays[b] - plays[a]).slice(0, 3);
+const label = h => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+const busiest = peaks[0];
+
+const C = 170, R0 = 70, R1 = 150; // center, inner and outer radius in viewBox units
+const pt = (r, deg) => { const a = (deg - 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
+const sector = (r0, r1, a0, a1) => {
+  const [x0, y0] = pt(r0, a0), [x1, y1] = pt(r1, a0), [x2, y2] = pt(r1, a1), [x3, y3] = pt(r0, a1);
+  return `M${x0},${y0} L${x1},${y1} A${r1},${r1} 0 0 1 ${x2},${y2} L${x3},${y3} A${r0},${r0} 0 0 0 ${x0},${y0} Z`;
+};
+
+function build(card) {
+  const now = new Date(), nowDeg = (now.getHours() + now.getMinutes() / 60) * 15;
+  let bars = '';
+  plays.forEach((n, h) => {
+    const a0 = h * 15 + 1.5, a1 = (h + 1) * 15 - 1.5; // 3° gap between hours
+    const r = R0 + (n ? Math.max(4, n / max * (R1 - R0)) : 2);
+    bars += `<path class="hit" data-h="${h}" d="${sector(R0, R1 + 8, a0 - 1.5, a1 + 1.5)}"/>`
+          + `<path class="bar${peaks.includes(h) ? ' peak' : ''}" d="${sector(R0, r, a0, a1)}"/>`;
+  });
+  const ticks = [[0, 'midnight'], [6, '6 am'], [12, 'noon'], [18, '6 pm']]
+    .map(([h, t]) => { const [x, y] = pt(R1 + 24, h * 15); return `<text class="tick" x="${x}" y="${y}">${t}</text>`; }).join('');
+  const [hx, hy] = pt(R1 + 6, nowDeg), [nx, ny] = pt(R0 - 6, nowDeg);
+  card.innerHTML = `
+    <h4>When I listen</h4>
+    <p class="headline">Mostly late at night</p>
+    <p class="sub">Busiest hour: ${label(busiest)} to ${label((busiest + 1) % 24)}, ${plays[busiest]} of my last ${total} plays</p>
+    <svg class="clock" viewBox="-30 -30 400 400" role="img" aria-label="Plays by hour of day. Most plays between 10 pm and 1 am; busiest hour ${label(busiest)}, ${plays[busiest]} plays; almost none between 2 am and 7 am.">
+      <circle class="ring" cx="${C}" cy="${C}" r="${R0}"/>
+      <circle class="ring" cx="${C}" cy="${C}" r="${R1}"/>
+      ${bars}
+      ${ticks}
+      <line class="hand" x1="${nx}" y1="${ny}" x2="${hx}" y2="${hy}"/>
+      <circle class="now" cx="${hx}" cy="${hy}" r="4"/>
+      <text class="big" x="${C}" y="${C + 4}">${label(busiest)}</text>
+      <text class="cap" x="${C}" y="${C + 26}">busiest hour</text>
+    </svg>
+    <div class="legend" aria-hidden="true"><span><i style="background:var(--peach)"></i>Busiest 3 hours</span><span><i class="k-now"></i>Now</span></div>
+    <details><summary>Show as a table</summary>
+      <table><thead><tr><th scope="col">Hour</th><td>Plays</td></tr></thead><tbody>
+        ${plays.map((n, h) => `<tr><th scope="row">${label(h)}</th><td>${n}</td></tr>`).join('')}
+      </tbody></table>
+    </details>
+    <p class="sample">Sample data: 50 made-up plays.</p>
+    <div class="tip" hidden></div>`;
+
+  const tip = card.querySelector('.tip'), svg = card.querySelector('svg');
+  card.querySelectorAll('.hit').forEach(el => {
+    const h = +el.dataset.h, bar = el.nextElementSibling;
+    el.addEventListener('mouseenter', () => {
+      const [x, y] = pt(R1 + 8, h * 15 + 7.5), box = svg.getBoundingClientRect(), cb = card.getBoundingClientRect();
+      const s = box.width / 400;
+      tip.textContent = `${label(h)}–${label((h + 1) % 24)} · ${plays[h]} play${plays[h] === 1 ? '' : 's'}`;
+      tip.style.left = (box.left - cb.left + (x + 30) * s) + 'px';
+      tip.style.top = (box.top - cb.top + (y + 30) * s) + 'px';
+      tip.hidden = false; bar.classList.add('hot');
+    });
+    el.addEventListener('mouseleave', () => { tip.hidden = true; bar.classList.remove('hot'); });
+  });
+}
+document.querySelectorAll('[data-clock]').forEach(build);
+</script>
+</body>
+</html>

@@ -2,8 +2,8 @@
 
 When someone opens the Music tab, the page calls a small Cloudflare Worker
 (`worker/music.js`). The worker holds the Spotify secrets, asks Spotify what I last played
-(or am playing now) and for my top 5 songs and top artist over about the last 4 weeks
-(Spotify's `short_term` ranking; Spotify gives no play counts), and returns only that. It
+(or am playing now), the times of my last 50 plays (for the listening clock), and my top 5
+songs and artists over about the last 4 weeks (Spotify's `short_term` ranking; Spotify gives no play counts), and returns only that. It
 remembers last played for a minute and the ranking for 12 hours while it stays warm. The
 page's address for it is `MUSIC_API` in `script.js`.
 

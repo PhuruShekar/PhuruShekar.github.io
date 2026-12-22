@@ -303,7 +303,7 @@
     });
   }
 
-  /* Music: last played, top artist and top five from Spotify on tab open (PT7), through a
+  /* Music: last played, a listening clock and top fives from Spotify on tab open (PT7), through a
      Cloudflare Worker that holds the Spotify secrets (worker/music.js, docs/music.md). */
   const MUSIC_API = 'https://music.phurushotham.workers.dev/';
   const timeout = () => (AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined);
@@ -330,15 +330,74 @@
     dot.animate(frames, { duration: TOTAL, easing: 'ease-out' });
   }
 
+  /* Listening clock: my last 50 plays by hour of day, midnight at the top. Hours are counted in
+     my time zone, not the visitor's. Vancouver is on permanent UTC−7, so a fixed offset rather
+     than America/Vancouver, which older browsers may still shift for winter. */
+  const MY_TZ = 'Etc/GMT+7'; // IANA's sign is flipped: GMT+7 means UTC−7
+  const hourIn = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: 'numeric', hourCycle: 'h23', timeZone: MY_TZ });
+  const hm = d => hourIn.formatToParts(d).reduce((a, p) => p.type === 'hour' ? a + +p.value : p.type === 'minute' ? a + p.value / 60 : a, 0);
+  const hr = h => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+  const partOfDay = h => h >= 5 && h < 12 ? 'in the morning' : h >= 12 && h < 17 ? 'in the afternoon' : h >= 17 && h < 21 ? 'in the evening' : 'late at night';
+
+  function clock(slot, times) {
+    const plays = Array(24).fill(0);
+    times.forEach(t => plays[Math.floor(hm(new Date(t)))]++);
+    const total = times.length, max = Math.max(...plays);
+    const peaks = [...plays.keys()].sort((a, b) => plays[b] - plays[a]).slice(0, 3).filter(h => plays[h]);
+    const top = peaks[0];
+    const C = 170, R0 = 70, R1 = 150; // viewBox units: center, inner and outer radius
+    const pt = (r, deg) => { const a = (deg - 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
+    const sector = (r0, r1, a0, a1) => {
+      const [x0, y0] = pt(r0, a0), [x1, y1] = pt(r1, a0), [x2, y2] = pt(r1, a1), [x3, y3] = pt(r0, a1);
+      return `M${x0},${y0}L${x1},${y1}A${r1},${r1} 0 0 1 ${x2},${y2}L${x3},${y3}A${r0},${r0} 0 0 0 ${x0},${y0}Z`;
+    };
+    const bars = plays.map((n, h) => {
+      const a0 = h * 15 + 1.5, a1 = (h + 1) * 15 - 1.5, r = R0 + (n ? Math.max(4, n / max * (R1 - R0)) : 2);
+      return `<path class="hit" data-h="${h}" d="${sector(R0, R1 + 8, h * 15, (h + 1) * 15)}"/><path class="bar${peaks.includes(h) ? ' peak' : ''}" d="${sector(R0, r, a0, a1)}"/>`;
+    }).join('');
+    const ticks = [[0, 'midnight'], [6, '6 am'], [12, 'noon'], [18, '6 pm']]
+      .map(([h, t]) => { const [x, y] = pt(R1 + 30, h * 15); return `<text class="tick" x="${x}" y="${y}">${t}</text>`; }).join('');
+    const nowDeg = hm(new Date()) * 15, [hx, hy] = pt(R1 + 6, nowDeg), [nx, ny] = pt(R0 - 6, nowDeg);
+    const count = n => `${n} play${n === 1 ? '' : 's'}`;
+    slot.innerHTML = `
+      <p class="clock-h">Mostly ${partOfDay(top)}</p>
+      <p class="by">Busiest hour: ${hr(top)} to ${hr((top + 1) % 24)}, ${plays[top]} of my last ${total} plays, Vancouver time</p>
+      <div class="clock-wrap">
+        <svg class="clock" viewBox="-30 -30 400 400" role="img" aria-label="My last ${total} plays by hour of day. Busiest hour ${hr(top)}, ${count(plays[top])}.">
+          <circle class="ring" cx="${C}" cy="${C}" r="${R0}"/><circle class="ring" cx="${C}" cy="${C}" r="${R1}"/>
+          ${bars}${ticks}
+          <line class="hand" x1="${nx}" y1="${ny}" x2="${hx}" y2="${hy}"/><circle class="now" cx="${hx}" cy="${hy}" r="4"/>
+          <text class="big" x="${C}" y="${C + 6}">${hr(top)}</text><text class="cap" x="${C}" y="${C + 34}">busiest hour</text>
+        </svg>
+        <div class="tip" hidden></div>
+      </div>
+      <p class="legend" aria-hidden="true"><span><i></i>Busiest hours</span><span><i class="k-now"></i>Now in Vancouver</span></p>
+      <table class="vh"><caption>My last ${total} plays by hour</caption><thead><tr><th scope="col">Hour</th><th scope="col">Plays</th></tr></thead><tbody>
+        ${plays.map((n, h) => `<tr><th scope="row">${hr(h)}</th><td>${n}</td></tr>`).join('')}
+      </tbody></table>`;
+
+    // Hover a bar for its count; the wide invisible sector under each bar is the target.
+    const wrap = slot.querySelector('.clock-wrap'), tip = wrap.querySelector('.tip'), svg = wrap.querySelector('svg');
+    slot.querySelectorAll('.hit').forEach(el => {
+      const h = +el.dataset.h, bar = el.nextElementSibling;
+      el.addEventListener('mouseenter', () => {
+        const [x, y] = pt(R1 + 8, h * 15 + 7.5), s = svg.getBoundingClientRect().width / 400;
+        tip.textContent = `${hr(h)}–${hr((h + 1) % 24)} · ${count(plays[h])}`;
+        tip.style.left = (x + 30) * s + 'px';
+        tip.style.top = (y + 30) * s + 'px';
+        tip.hidden = false; bar.classList.add('hot');
+      });
+      el.addEventListener('mouseleave', () => { tip.hidden = true; bar.classList.remove('hot'); });
+    });
+  }
+
   async function showMusic() {
     const box = explore.querySelector('.music');
-    const [lastSlot, artistSlot, topSlot, artistsSlot] = box.querySelectorAll('.slot');
-    const artistBox = box.querySelector('.mc-artist');
+    const [lastSlot, clockSlot, topSlot, artistsSlot] = box.querySelectorAll('.slot');
     const link = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener" aria-describedby="new-tab">${esc(text)}</a>`;
     box.setAttribute('aria-busy', 'true');
-    lastSlot.innerHTML = artistSlot.innerHTML = `<div class="skel" aria-hidden="true"><span class="bone"></span><span class="bone" style="width:40%"></span></div>`;
-    topSlot.innerHTML = artistsSlot.innerHTML = `<ol class="songs">${bones(5, 'row')}</ol>`;
-    artistBox.hidden = false;
+    lastSlot.innerHTML = `<div class="skel" aria-hidden="true"><span class="bone"></span><span class="bone" style="width:40%"></span></div>`;
+    topSlot.innerHTML = artistsSlot.innerHTML = clockSlot.innerHTML = `<ol class="songs">${bones(5, 'row')}</ol>`;
     // The worker leaves out a part Spotify didn't answer; recent: null means nothing played yet.
     const data = await fetch(MUSIC_API, { signal: timeout() })
       .then(r => r.json()).catch(() => ({}));
@@ -359,10 +418,7 @@
       setState(lastSlot, 'Couldn’t reach Spotify just now.', { retry: data.top && retry });
     }
 
-    // Top artist and songs: Spotify's own ranking for about the last 4 weeks, without play counts.
-    const artist = data.topArtists?.[0];
-    if (!artist) artistBox.hidden = true;
-    else artistSlot.innerHTML = `<p class="big">${link(artist.url, artist.artist)}</p>`;
+    // Top songs and artists: Spotify's own ranking for about the last 4 weeks, without play counts.
 
     if (!data.top) {
       setState(topSlot, 'Couldn’t load my top songs.', { retry });
@@ -387,11 +443,15 @@
           <p class="song">${link(a.url, a.artist)}</p>
         </li>`).join('')}</ol>`;
     }
+
+    if (!data.plays) setState(clockSlot, 'Couldn’t load my recent plays.', { retry });
+    else if (!data.plays.length) setState(clockSlot, 'Nothing played yet.');
+    else clock(clockSlot, data.plays);
     box.setAttribute('aria-busy', 'false');
     announce(data.top || recent ? 'Music loaded' : 'Couldn’t load music');
   }
 
-  // Top songs / Top artists inside the Music card: two tabs, arrow keys move between them.
+  // Top songs / Top artists inside the Music card; arrow keys move between them.
   const mtabs = [...explore.querySelectorAll('.mtabs [role="tab"]')];
   const pickTop = (k, focus) => mtabs.forEach((t, j) => {
     t.setAttribute('aria-selected', j === k);
@@ -403,7 +463,8 @@
   explore.querySelector('.mtabs').addEventListener('keydown', e => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
-    pickTop(mtabs.findIndex(t => t.tabIndex === 0) ^ 1, true); // two tabs: either arrow flips
+    const n = mtabs.length, at = mtabs.findIndex(t => t.tabIndex === 0);
+    pickTop((at + (e.key === 'ArrowRight' ? 1 : n - 1)) % n, true);
   });
 
   // Photography: a photo that fails shows its description in place (ST3).

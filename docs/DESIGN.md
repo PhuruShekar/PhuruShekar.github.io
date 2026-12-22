@@ -189,8 +189,8 @@ Page map (P5):
   area, coords, link). Photography: masonry columns, each photo in its own shape, columns
   ending unevenly; a click opens the full photo in a modal on a darkened page, with ‹ › (and
   arrow keys) to step through, wrapping at the ends. Music: last played from Spotify on tab
-  open (a gold dot beats unevenly for under 5 s while playing), then the top artist and top 5
-  songs, Spotify's ranking for about the last 4 weeks with no play counts (owner 2026-12-16),
+  open (a gold dot beats unevenly for under 5 s while playing), then a listening clock of my last 50 plays by hour in Vancouver time (owner 2026-12-22) beside top 5
+  songs and top 5 artists as two tabs, Spotify's ranking for about the last 4 weeks with no play counts (owner 2026-12-16),
   all through a Cloudflare Worker and credited, on one Field card ("Wrapped" style, owner
   2026-10-20); gold marks only "now".
 - **Motion** (T8): the ASCII mountain is the signature; the hero enters in stages; the trail

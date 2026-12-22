@@ -1,7 +1,7 @@
 // Cloudflare Worker behind the Music tab: asks Spotify, on each visit, what I last played (or am
-// playing now) and my top 5 songs and artists for about the last 4 weeks. It holds the Spotify
-// secrets so the page never sees them, and returns only what the page shows. Setup and how to
-// change it: docs/music.md.
+// playing now), the times of my last 50 plays, and my top 5 songs and artists for about the last
+// 4 weeks. It holds the Spotify secrets so the page never sees them, and returns only what the
+// page shows. Setup and how to change it: docs/music.md.
 // Secrets (Worker → Settings → Variables and secrets): SPOTIFY_CLIENT_ID,
 // SPOTIFY_CLIENT_SECRET, SPOTIFY_REFRESH_TOKEN.
 
@@ -33,11 +33,12 @@ const song = t => ({ track: t.name, artist: t.artists.map(a => a.name).join(', '
 async function recent(access) {
   const [now, last] = await Promise.all([
     spotify(access, '/me/player/currently-playing'),
-    spotify(access, '/me/player/recently-played?limit=1'),
+    spotify(access, '/me/player/recently-played?limit=50'), // 50 is Spotify's max; the times feed the listening clock
   ]);
-  if (now?.is_playing && now.item?.type === 'track') return { ...song(now.item), nowPlaying: true };
+  const plays = (last?.items || []).map(i => i.played_at);
+  if (now?.is_playing && now.item?.type === 'track') return { recent: { ...song(now.item), nowPlaying: true }, plays };
   const item = last?.items?.[0];
-  return item ? { ...song(item.track), nowPlaying: false, playedAt: item.played_at } : null;
+  return { recent: item ? { ...song(item.track), nowPlaying: false, playedAt: item.played_at } : null, plays };
 }
 
 async function top(access) {
@@ -71,7 +72,7 @@ export default {
 
     // A missing key means "couldn't load"; recent: null means "nothing played".
     const body = { ...(t.status === 'fulfilled' && t.value.value) };
-    if (r.status === 'fulfilled') body.recent = r.value.value;
+    if (r.status === 'fulfilled') Object.assign(body, r.value.value); // recent + plays
     return new Response(JSON.stringify(body), { status: r.status === 'rejected' && t.status === 'rejected' ? 502 : 200, headers });
   },
 };
